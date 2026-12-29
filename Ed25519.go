@@ -1,14 +1,16 @@
 package main
 
 import (
+	"bytes"
 	"crypto/sha512"
 
 	"filippo.io/edwards25519"
 )
 
-type Ed25519Signature []byte
-type Ed25519PublicKey []byte
+type Ed25519Signature []byte  // 32 bytes public nonce R + 32 bytes response z
+type Ed25519PublicKey []byte  // 32 bytes of public key Y
 type Ed25519PrivateKey []byte // 32 bytes of seed, not expanded private key
+type Message []byte           // Plaintext message
 
 /*
 Generates the public key corresponding to the private key
@@ -30,7 +32,7 @@ func (privateKey Ed25519PrivateKey) Public() Ed25519PublicKey {
 /*
 Signs a message with the private key
 */
-func (privateKey Ed25519PrivateKey) Sign(msg []byte) Ed25519Signature {
+func (privateKey Ed25519PrivateKey) Sign(msg Message) Ed25519Signature {
 
 	// get s (private scalar)
 	hash := sha512.Sum512(privateKey[:32])
@@ -72,16 +74,10 @@ func (privateKey Ed25519PrivateKey) Sign(msg []byte) Ed25519Signature {
 /*
 Verify verifies an Ed25519 signature
 */
-func Verify(publicKey Ed25519PublicKey, msg []byte, sig Ed25519Signature) bool {
+func Verify(publicKey Ed25519PublicKey, msg Message, sig Ed25519Signature) bool {
 
 	// Check right formatting
 	if len(publicKey) != 32 || len(sig) != 64 {
-		return false
-	}
-
-	// get R (public nonce/part of signature)
-	R, e := edwards25519.NewIdentityPoint().SetBytes(sig[:32])
-	if e != nil {
 		return false
 	}
 
@@ -107,9 +103,12 @@ func Verify(publicKey Ed25519PublicKey, msg []byte, sig Ed25519Signature) bool {
 		return false
 	}
 
-	// check if zG = (k + cs)G = R + cY
-	zG := edwards25519.NewIdentityPoint().ScalarBaseMult(z)
-	cY := edwards25519.NewIdentityPoint().ScalarMult(c, Y)
+	// check if:
+	//  zG = (k + cs)G = R + cY
+	//  R  = zG - cY
+	R := edwards25519.NewIdentityPoint().VarTimeDoubleScalarBaseMult(
+		c, edwards25519.NewIdentityPoint().Negate(Y), z,
+	)
 
-	return zG.Equal(R.Add(R, cY)) == 1
+	return bytes.Equal(R.Bytes(), sig[:32])
 }
