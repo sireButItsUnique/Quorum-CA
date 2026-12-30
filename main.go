@@ -10,12 +10,14 @@ import (
 	"math/big"
 	"os"
 	"time"
+
+	"github.com/sireButItsUnique/Quorum-CA/ca"
 )
 
 func main() {
 	seed := make([]byte, ed25519.SeedSize)
 	rand.Read(seed) // crypto/rand
-	signer, err := NewSigner(seed)
+	signer, err := ca.NewSigner(seed)
 	if err != nil {
 		log.Fatal(err)
 	}

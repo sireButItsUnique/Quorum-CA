@@ -1,18 +1,20 @@
-package main
+package ca
 
 import (
 	"crypto"
 	"crypto/ed25519"
 	"errors"
 	"io"
+
+	"github.com/sireButItsUnique/Quorum-CA/frost"
 )
 
 type Signer struct {
-	key Ed25519PrivateKey
+	key frost.Ed25519PrivateKey
 }
 
-func NewSigner(key Ed25519PrivateKey) (*Signer, error) {
-	if len(key) != ed25519.SeedSize {
+func NewSigner(key frost.Ed25519PrivateKey) (*Signer, error) {
+	if len(key) != frost.Ed25519SeedSize {
 		return nil, errors.New("invalid key seed size")
 	}
 	return &Signer{key: key}, nil
