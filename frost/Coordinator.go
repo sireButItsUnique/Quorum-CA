@@ -119,16 +119,16 @@ func MockSign(privateKey ed.Ed25519PrivateKey, msg []byte) ed.Ed25519Signature {
 	// Sign
 
 	// Get first 3 signers to generate their nonces
-	var nonceDs [3][]byte
+	var nonceDs [3]edwards25519.Scalar
 	var publicnonceDs [3]edwards25519.Point
-	var nonceEs [3][]byte
+	var nonceEs [3]edwards25519.Scalar
 	var publicnonceEs [3]edwards25519.Point
 	for i := 0; i < 3; i++ {
-		nonce, publicNonce := GenNonce()
+		nonce, publicNonce := GenNonce(shares[i])
 		nonceDs[i] = nonce
 		publicnonceDs[i] = publicNonce
 
-		nonce, publicNonce = GenNonce()
+		nonce, publicNonce = GenNonce(shares[i])
 		nonceEs[i] = nonce
 		publicnonceEs[i] = publicNonce
 	}
@@ -143,7 +143,7 @@ func MockSign(privateKey ed.Ed25519PrivateKey, msg []byte) ed.Ed25519Signature {
 	// Send message + picked signers list to the picked signers
 	var partialSignatures [3]FROSTPartialSig
 	for i := 0; i < 3; i++ {
-		partialSignatures[i] = PartialSign(shares[i], Y, msg, nonceDs[i], nonceEs[i], signers)
+		partialSignatures[i] = PartialSign(&shares[i], &Y, msg, &nonceDs[i], &nonceEs[i], signers)
 	}
 
 	// Check each partial signature is valid
