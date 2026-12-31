@@ -5,6 +5,7 @@ import (
 	"crypto/sha512"
 
 	"filippo.io/edwards25519"
+	ed "github.com/sireButItsUnique/Quorum-CA/ed"
 )
 
 type FROSTShare struct {
@@ -12,7 +13,10 @@ type FROSTShare struct {
 	val []byte
 }
 
-func (privateKey Ed25519PrivateKey) Split() ([5]FROSTShare, error) {
+/*
+Splits the private key into 5 shares
+*/
+func Split(privateKey ed.Ed25519PrivateKey) ([5]FROSTShare, error) {
 
 	// get s (private scalar)
 	hash := sha512.Sum512(privateKey[:32])

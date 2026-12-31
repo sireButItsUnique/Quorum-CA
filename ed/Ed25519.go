@@ -1,4 +1,4 @@
-package frost
+package ed
 
 import (
 	"bytes"

@@ -6,15 +6,15 @@ import (
 	"errors"
 	"io"
 
-	"github.com/sireButItsUnique/Quorum-CA/frost"
+	ed "github.com/sireButItsUnique/Quorum-CA/ed"
 )
 
 type Signer struct {
-	key frost.Ed25519PrivateKey
+	key ed.Ed25519PrivateKey
 }
 
-func NewSigner(key frost.Ed25519PrivateKey) (*Signer, error) {
-	if len(key) != frost.Ed25519SeedSize {
+func NewSigner(key ed.Ed25519PrivateKey) (*Signer, error) {
+	if len(key) != ed.Ed25519SeedSize {
 		return nil, errors.New("invalid key seed size")
 	}
 	return &Signer{key: key}, nil
