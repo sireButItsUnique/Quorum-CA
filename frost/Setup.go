@@ -8,29 +8,24 @@ import (
 	ed "github.com/sireButItsUnique/Quorum-CA/ed"
 )
 
-type FROSTShare struct {
-	ID  uint32
-	val []byte
-}
-
 /*
-Splits the private key into 5 shares
+Splits the private key into 5 shares, calculates Y (group key/public key)
 */
-func Split(privateKey ed.Ed25519PrivateKey) ([5]FROSTShare, error) {
+func FROSTSetup(privateKey ed.Ed25519PrivateKey) ([5]FROSTShare, ed.Ed25519PublicKey, error) {
 
 	// get s (private scalar)
 	hash := sha512.Sum512(privateKey[:32])
 	s, e := edwards25519.NewScalar().SetBytesWithClamping(hash[:32])
 	if e != nil {
-		return [5]FROSTShare{}, e
+		return [5]FROSTShare{}, nil, e
 	}
 
 	// choose polynomial coefficients
 	var buf1, buf2 [64]byte
 	rand.Read(buf1[:])
 	rand.Read(buf2[:])
-	a1, _ := edwards25519.NewScalar().SetCanonicalBytes(buf1[:])
-	a2, _ := edwards25519.NewScalar().SetCanonicalBytes(buf2[:])
+	a1, _ := edwards25519.NewScalar().SetUniformBytes(buf1[:])
+	a2, _ := edwards25519.NewScalar().SetUniformBytes(buf2[:])
 
 	var shares [5]FROSTShare
 	for id := 1; id <= 5; id++ {
@@ -51,5 +46,5 @@ func Split(privateKey ed.Ed25519PrivateKey) ([5]FROSTShare, error) {
 		shares[id-1] = share
 	}
 
-	return shares, nil
+	return shares, privateKey.Public(), nil
 }
