@@ -9,10 +9,6 @@ import (
 	ed "github.com/sireButItsUnique/Quorum-CA/ed"
 )
 
-type Signer struct {
-	key ed.Ed25519PrivateKey
-}
-
 func NewSigner(key ed.Ed25519PrivateKey) (*Signer, error) {
 	if len(key) != ed.Ed25519SeedSize {
 		return nil, errors.New("invalid key seed size")

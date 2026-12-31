@@ -9,15 +9,15 @@ import (
 )
 
 /*
-Splits the private key into 5 shares, calculates Y (group key/public key)
+Splits the private key into 5 shares, calculates Y (group key/public key) and Yi (individual public shares)
 */
-func FROSTSetup(privateKey ed.Ed25519PrivateKey) ([5]FROSTShare, ed.Ed25519PublicKey, error) {
+func FROSTSetup(privateKey ed.Ed25519PrivateKey) ([5]FROSTShare, [5]*edwards25519.Point, ed.Ed25519PublicKey, error) {
 
 	// get s (private scalar)
 	hash := sha512.Sum512(privateKey[:32])
 	s, e := edwards25519.NewScalar().SetBytesWithClamping(hash[:32])
 	if e != nil {
-		return [5]FROSTShare{}, nil, e
+		return [5]FROSTShare{}, [5]*edwards25519.Point{}, nil, e
 	}
 
 	// choose polynomial coefficients
@@ -28,6 +28,7 @@ func FROSTSetup(privateKey ed.Ed25519PrivateKey) ([5]FROSTShare, ed.Ed25519Publi
 	a2, _ := edwards25519.NewScalar().SetUniformBytes(buf2[:])
 
 	var shares [5]FROSTShare
+	var publicShares [5]*edwards25519.Point
 	for id := 1; id <= 5; id++ {
 
 		// share i = f(x) = s + a1(x) + a2(x^2), where x = i
@@ -39,6 +40,9 @@ func FROSTSetup(privateKey ed.Ed25519PrivateKey) ([5]FROSTShare, ed.Ed25519Publi
 		fx.MultiplyAdd(a2, x, a1)
 		fx.MultiplyAdd(fx, x, s)
 
+		// calculate public share: Yi = f(x)G
+		publicShares[id-1] = edwards25519.NewIdentityPoint().ScalarBaseMult(fx)
+
 		// store share
 		var share FROSTShare
 		share.ID = uint32(id)
@@ -46,5 +50,5 @@ func FROSTSetup(privateKey ed.Ed25519PrivateKey) ([5]FROSTShare, ed.Ed25519Publi
 		shares[id-1] = share
 	}
 
-	return shares, privateKey.Public(), nil
+	return shares, publicShares, privateKey.Public(), nil
 }
