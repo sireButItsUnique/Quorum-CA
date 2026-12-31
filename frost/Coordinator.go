@@ -166,7 +166,7 @@ func MockSign(privateKey ed.Ed25519PrivateKey, msg []byte) ed.Ed25519Signature {
 	}
 
 	// get p
-	p := sha512.New()
+	var p bytes.Buffer
 	p.Write([]byte(Label))
 	p.Write([]byte("rho"))
 	p.Write([]byte(Y))
@@ -194,7 +194,7 @@ func MockSign(privateKey ed.Ed25519PrivateKey, msg []byte) ed.Ed25519Signature {
 	for _, signer := range signers {
 		R.Add(R, &signer.NonceD)
 
-		pScalar := bindingFactor(p.Sum(nil), signer.ID)
+		pScalar := bindingFactor(p.Bytes(), signer.ID)
 		R.Add(R, edwards25519.NewIdentityPoint().ScalarMult(pScalar, &signer.NonceE))
 	}
 
