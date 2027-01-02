@@ -45,8 +45,8 @@ func FROSTSetup(privateKey ed.Ed25519PrivateKey) ([5]FROSTShare, [5]*edwards2551
 
 		// store share
 		var share FROSTShare
-		share.ID = uint32(id)
-		share.val = fx.Bytes()
+		share.ID = byte(id)
+		share.val = *fx
 		shares[id-1] = share
 	}
 

@@ -3,28 +3,12 @@ package frost
 import (
 	"bytes"
 	"crypto/sha512"
-	"encoding/binary"
 
 	edwards25519 "filippo.io/edwards25519"
 	ed "github.com/sireButItsUnique/Quorum-CA/ed"
 )
 
 // All this stuff runs on the coordinator side
-
-/*
-Calculates the binding factor for a given signer
-  - params: prefix is the hash of the message and the list of signers, id is the id of the signer
-  - returns: binding factor for the signer
-*/
-func bindingFactor(prefix []byte, id uint32) *edwards25519.Scalar {
-	var buf [32]byte
-	binary.LittleEndian.PutUint32(buf[:], id)
-	h := sha512.New()
-	h.Write(prefix)
-	h.Write(buf[:])
-	s, _ := edwards25519.NewScalar().SetUniformBytes(h.Sum(nil))
-	return s
-}
 
 /*
 Verifies a partial signature for FROST signing
@@ -35,7 +19,7 @@ Verifies a partial signature for FROST signing
 func VerifyPartialSig(partialSig *FROSTPartialSig, Y *ed.Ed25519PublicKey, Yi *edwards25519.Point, msg []byte, nonceD *edwards25519.Point, nonceE *edwards25519.Point, signers []FROSTComitment) bool {
 
 	// zG
-	expected := edwards25519.NewIdentityPoint().ScalarBaseMult(partialSig.z)
+	expected := edwards25519.NewIdentityPoint().ScalarBaseMult(&partialSig.z)
 
 	// get p
 	var p bytes.Buffer
@@ -54,7 +38,7 @@ func VerifyPartialSig(partialSig *FROSTPartialSig, Y *ed.Ed25519PublicKey, Yi *e
 	listHash.Write([]byte("com"))
 	for _, signer := range signers {
 		var buf [32]byte
-		binary.LittleEndian.PutUint32(buf[:], signer.ID)
+		buf[0] = signer.ID
 		listHash.Write(buf[:])
 		listHash.Write(signer.NonceD.Bytes())
 		listHash.Write(signer.NonceE.Bytes())
@@ -86,7 +70,7 @@ func VerifyPartialSig(partialSig *FROSTPartialSig, Y *ed.Ed25519PublicKey, Yi *e
 	// c(weight)Y
 	YPoint, _ := edwards25519.NewIdentityPoint().SetBytes(Yi.Bytes())
 	cScalar, _ := edwards25519.NewScalar().SetUniformBytes(c.Sum(nil))
-	cWeight := edwards25519.NewScalar().Multiply(cScalar, partialSig.Weight)
+	cWeight := edwards25519.NewScalar().Multiply(cScalar, &partialSig.Weight)
 
 	calculated.Add(calculated, edwards25519.NewIdentityPoint().ScalarMult(cWeight, YPoint))
 
@@ -162,7 +146,7 @@ func MockSign(privateKey ed.Ed25519PrivateKey, msg []byte) ed.Ed25519Signature {
 	// Combine the partial responses into z
 	z := edwards25519.NewScalar()
 	for i := 0; i < 3; i++ {
-		z.Add(z, partialSignatures[i].z)
+		z.Add(z, &partialSignatures[i].z)
 	}
 
 	// get p
@@ -182,7 +166,7 @@ func MockSign(privateKey ed.Ed25519PrivateKey, msg []byte) ed.Ed25519Signature {
 	listHash.Write([]byte("com"))
 	for _, signer := range signers {
 		var buf [32]byte
-		binary.LittleEndian.PutUint32(buf[:], signer.ID)
+		buf[0] = signer.ID
 		listHash.Write(buf[:])
 		listHash.Write(signer.NonceD.Bytes())
 		listHash.Write(signer.NonceE.Bytes())
