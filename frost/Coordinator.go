@@ -5,41 +5,33 @@ import (
 	ed "github.com/sireButItsUnique/Quorum-CA/ed"
 )
 
-// All this stuff runs on the coordinator side
+/*
+All this stuff runs on the coordinator side
+*/
 
 /*
 Verifies a partial signature for FROST signing
-  - params: note nonceD and nonceE are the private nonces of the signer,
+  - note nonceD and nonceE are the private nonces of the signer,
     while signers is the list of all signers and their public nonces
   - returns: true if valid, false if invalid
 */
-func VerifyPartialSig(partialSig *FROSTPartialSig, Y *ed.Ed25519PublicKey, Yi *edwards25519.Point, msg []byte, nonceD *edwards25519.Point, nonceE *edwards25519.Point, signers []FROSTComitment) bool {
+func VerifyPartialSig(partialSig *FROSTPartialSig, Yi *edwards25519.Point, nonceD *edwards25519.Point, nonceE *edwards25519.Point, prefix []byte, c *edwards25519.Scalar) bool {
 
-	// zG
+	/* get expected: zG */
 	expected := edwards25519.NewIdentityPoint().ScalarBaseMult(&partialSig.z)
 
-	// get p
-	p := bindingFactorPrefix(*Y, msg, signers)
-
-	// get c
-	R := noncePoint(p, signers)
-
-	c := challenge(R, Y, msg)
-
-	// D + pE + c(weight)Y
+	/* get calculated: D + pE + c(weight)Y */
 	// D
 	calculated := edwards25519.NewIdentityPoint().Set(nonceD)
 
 	// pE
-	pScalar := bindingFactor(p, partialSig.SignerID)
-	calculated.Add(calculated, edwards25519.NewIdentityPoint().ScalarMult(pScalar, nonceE))
+	pi := bindingFactor(prefix, partialSig.SignerID)
+	calculated.Add(calculated, edwards25519.NewIdentityPoint().ScalarMult(pi, nonceE))
 
 	// c(weight)Y
-	YPoint, _ := edwards25519.NewIdentityPoint().SetBytes(Yi.Bytes())
 	cWeight := edwards25519.NewScalar().Multiply(c, &partialSig.Weight)
 
-	calculated.Add(calculated, edwards25519.NewIdentityPoint().ScalarMult(cWeight, YPoint))
-
+	calculated.Add(calculated, edwards25519.NewIdentityPoint().ScalarMult(cWeight, Yi))
 	return expected.Equal(calculated) == 1
 }
 
@@ -103,8 +95,11 @@ func MockSign(privateKey ed.Ed25519PrivateKey, msg []byte) ed.Ed25519Signature {
 	}
 
 	// Check each partial signature is valid
+	p := bindingFactorPrefix(Y, msg, signers)
+	R := noncePoint(p, signers)
+	c := challenge(R, &Y, msg)
 	for i := 0; i < 3; i++ {
-		if !VerifyPartialSig(&partialSignatures[i], &Y, publicShares[i], msg, &publicnonceDs[i], &publicnonceEs[i], signers) {
+		if !VerifyPartialSig(&partialSignatures[i], publicShares[i], &publicnonceDs[i], &publicnonceEs[i], p, c) {
 			return nil
 		}
 	}
@@ -114,12 +109,6 @@ func MockSign(privateKey ed.Ed25519PrivateKey, msg []byte) ed.Ed25519Signature {
 	for i := 0; i < 3; i++ {
 		z.Add(z, &partialSignatures[i].z)
 	}
-
-	// get p
-	p := bindingFactorPrefix(Y, msg, signers)
-
-	// Calculate R
-	R := noncePoint(p, signers)
 
 	signature := make(ed.Ed25519Signature, 64)
 	copy(signature[:32], R.Bytes())

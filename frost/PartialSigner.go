@@ -39,15 +39,6 @@ Generates a partial signature for FROST signing
 */
 func PartialSign(share *FROSTShare, Y *ed.Ed25519PublicKey, msg []byte, nonceD *edwards25519.Scalar, nonceE *edwards25519.Scalar, signers []FROSTComitment) FROSTPartialSig {
 
-	// get p
-	p := bindingFactorPrefix(*Y, msg, signers)
-
-	// Calculate R
-	R := noncePoint(p, signers)
-
-	// Calculate c
-	c := challenge(R, Y, msg)
-
 	// Calculate weight
 	weight := byteToScalar(1)
 	denominator := byteToScalar(1)
@@ -63,13 +54,16 @@ func PartialSign(share *FROSTShare, Y *ed.Ed25519PublicKey, msg []byte, nonceD *
 	weight.Multiply(weight, denominator)
 
 	// Calculate pi
+	p := bindingFactorPrefix(*Y, msg, signers)
 	pi := bindingFactor(p, share.ID)
 
-	// calculate c(weight)si
+	// Calculate c(weight)si
+	R := noncePoint(p, signers)
+	c := challenge(R, Y, msg)
 	cWeightSi := edwards25519.NewScalar().Multiply(c, weight)
 	cWeightSi.Multiply(cWeightSi, &share.val)
 
-	// Calculate z
+	// Calculate z = d + pi*e + c(weight)si
 	z := edwards25519.NewScalar().MultiplyAdd(pi, nonceE, nonceD)
 	z.Add(z, cWeightSi)
 
@@ -78,5 +72,6 @@ func PartialSign(share *FROSTShare, Y *ed.Ed25519PublicKey, msg []byte, nonceD *
 		z:        *z,
 		Weight:   *weight,
 	}
+
 	return sig
 }
