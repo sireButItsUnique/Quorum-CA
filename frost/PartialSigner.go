@@ -1,7 +1,6 @@
 package frost
 
 import (
-	"bytes"
 	"crypto/rand"
 	"crypto/sha512"
 
@@ -41,44 +40,13 @@ Generates a partial signature for FROST signing
 func PartialSign(share *FROSTShare, Y *ed.Ed25519PublicKey, msg []byte, nonceD *edwards25519.Scalar, nonceE *edwards25519.Scalar, signers []FROSTComitment) FROSTPartialSig {
 
 	// get p
-	var p bytes.Buffer
-	p.Write([]byte(Label))
-	p.Write([]byte("rho"))
-	p.Write([]byte(*Y))
-
-	messageHash := sha512.New()
-	messageHash.Write([]byte(Label))
-	messageHash.Write([]byte("msg"))
-	messageHash.Write(msg)
-	p.Write(messageHash.Sum(nil))
-
-	listHash := sha512.New()
-	listHash.Write([]byte(Label))
-	listHash.Write([]byte("com"))
-	for _, signer := range signers {
-		var buf [32]byte
-		buf[0] = signer.ID
-		listHash.Write(buf[:])
-		listHash.Write(signer.NonceD.Bytes())
-		listHash.Write(signer.NonceE.Bytes())
-	}
-	p.Write(listHash.Sum(nil))
+	p := bindingFactorPrefix(*Y, msg, signers)
 
 	// Calculate R
-	R := edwards25519.NewIdentityPoint()
-	for _, signer := range signers {
-		R.Add(R, &signer.NonceD)
-
-		pScalar := bindingFactor(p.Bytes(), signer.ID)
-		R.Add(R, edwards25519.NewIdentityPoint().ScalarMult(pScalar, &signer.NonceE))
-	}
+	R := noncePoint(p, signers)
 
 	// Calculate c
-	c := sha512.New()
-	c.Write(R.Bytes())
-	c.Write([]byte(*Y))
-	c.Write(msg)
-	cScalar, _ := edwards25519.NewScalar().SetUniformBytes(c.Sum(nil))
+	c := challenge(R, Y, msg)
 
 	// Calculate weight
 	weight := byteToScalar(1)
@@ -95,10 +63,10 @@ func PartialSign(share *FROSTShare, Y *ed.Ed25519PublicKey, msg []byte, nonceD *
 	weight.Multiply(weight, denominator)
 
 	// Calculate pi
-	pi := bindingFactor(p.Bytes(), share.ID)
+	pi := bindingFactor(p, share.ID)
 
 	// calculate c(weight)si
-	cWeightSi := edwards25519.NewScalar().Multiply(cScalar, weight)
+	cWeightSi := edwards25519.NewScalar().Multiply(c, weight)
 	cWeightSi.Multiply(cWeightSi, &share.val)
 
 	// Calculate z

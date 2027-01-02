@@ -1,9 +1,6 @@
 package frost
 
 import (
-	"bytes"
-	"crypto/sha512"
-
 	edwards25519 "filippo.io/edwards25519"
 	ed "github.com/sireButItsUnique/Quorum-CA/ed"
 )
@@ -22,55 +19,24 @@ func VerifyPartialSig(partialSig *FROSTPartialSig, Y *ed.Ed25519PublicKey, Yi *e
 	expected := edwards25519.NewIdentityPoint().ScalarBaseMult(&partialSig.z)
 
 	// get p
-	var p bytes.Buffer
-	p.Write([]byte(Label))
-	p.Write([]byte("rho"))
-	p.Write([]byte(*Y))
-
-	messageHash := sha512.New()
-	messageHash.Write([]byte(Label))
-	messageHash.Write([]byte("msg"))
-	messageHash.Write([]byte(msg))
-	p.Write(messageHash.Sum(nil))
-
-	listHash := sha512.New()
-	listHash.Write([]byte(Label))
-	listHash.Write([]byte("com"))
-	for _, signer := range signers {
-		var buf [32]byte
-		buf[0] = signer.ID
-		listHash.Write(buf[:])
-		listHash.Write(signer.NonceD.Bytes())
-		listHash.Write(signer.NonceE.Bytes())
-	}
-	p.Write(listHash.Sum(nil))
+	p := bindingFactorPrefix(*Y, msg, signers)
 
 	// get c
-	R := edwards25519.NewIdentityPoint()
-	for _, signer := range signers {
-		R.Add(R, &signer.NonceD)
+	R := noncePoint(p, signers)
 
-		pScalar := bindingFactor(p.Bytes(), signer.ID)
-		R.Add(R, edwards25519.NewIdentityPoint().ScalarMult(pScalar, &signer.NonceE))
-	}
-
-	c := sha512.New()
-	c.Write(R.Bytes())
-	c.Write([]byte(*Y))
-	c.Write(msg)
+	c := challenge(R, Y, msg)
 
 	// D + pE + c(weight)Y
 	// D
 	calculated := edwards25519.NewIdentityPoint().Set(nonceD)
 
 	// pE
-	pScalar := bindingFactor(p.Bytes(), partialSig.SignerID)
+	pScalar := bindingFactor(p, partialSig.SignerID)
 	calculated.Add(calculated, edwards25519.NewIdentityPoint().ScalarMult(pScalar, nonceE))
 
 	// c(weight)Y
 	YPoint, _ := edwards25519.NewIdentityPoint().SetBytes(Yi.Bytes())
-	cScalar, _ := edwards25519.NewScalar().SetUniformBytes(c.Sum(nil))
-	cWeight := edwards25519.NewScalar().Multiply(cScalar, &partialSig.Weight)
+	cWeight := edwards25519.NewScalar().Multiply(c, &partialSig.Weight)
 
 	calculated.Add(calculated, edwards25519.NewIdentityPoint().ScalarMult(cWeight, YPoint))
 
@@ -150,37 +116,10 @@ func MockSign(privateKey ed.Ed25519PrivateKey, msg []byte) ed.Ed25519Signature {
 	}
 
 	// get p
-	var p bytes.Buffer
-	p.Write([]byte(Label))
-	p.Write([]byte("rho"))
-	p.Write([]byte(Y))
-
-	messageHash := sha512.New()
-	messageHash.Write([]byte(Label))
-	messageHash.Write([]byte("msg"))
-	messageHash.Write([]byte(msg))
-	p.Write(messageHash.Sum(nil))
-
-	listHash := sha512.New()
-	listHash.Write([]byte(Label))
-	listHash.Write([]byte("com"))
-	for _, signer := range signers {
-		var buf [32]byte
-		buf[0] = signer.ID
-		listHash.Write(buf[:])
-		listHash.Write(signer.NonceD.Bytes())
-		listHash.Write(signer.NonceE.Bytes())
-	}
-	p.Write(listHash.Sum(nil))
+	p := bindingFactorPrefix(Y, msg, signers)
 
 	// Calculate R
-	R := edwards25519.NewIdentityPoint()
-	for _, signer := range signers {
-		R.Add(R, &signer.NonceD)
-
-		pScalar := bindingFactor(p.Bytes(), signer.ID)
-		R.Add(R, edwards25519.NewIdentityPoint().ScalarMult(pScalar, &signer.NonceE))
-	}
+	R := noncePoint(p, signers)
 
 	signature := make(ed.Ed25519Signature, 64)
 	copy(signature[:32], R.Bytes())
