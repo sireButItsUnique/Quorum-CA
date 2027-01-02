@@ -20,3 +20,10 @@ func bindingFactor(prefix []byte, id byte) *edwards25519.Scalar {
 	s, _ := edwards25519.NewScalar().SetUniformBytes(h.Sum(nil))
 	return s
 }
+
+func byteToScalar(id byte) *edwards25519.Scalar {
+	var buf [32]byte
+	buf[0] = id
+	s, _ := edwards25519.NewScalar().SetCanonicalBytes(buf[:])
+	return s
+}

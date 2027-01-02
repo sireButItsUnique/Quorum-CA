@@ -81,12 +81,12 @@ func PartialSign(share *FROSTShare, Y *ed.Ed25519PublicKey, msg []byte, nonceD *
 	cScalar, _ := edwards25519.NewScalar().SetUniformBytes(c.Sum(nil))
 
 	// Calculate weight
-	weight, _ := edwards25519.NewScalar().SetCanonicalBytes([]byte{1})
-	denominator, _ := edwards25519.NewScalar().SetCanonicalBytes([]byte{1})
-	i, _ := edwards25519.NewScalar().SetCanonicalBytes([]byte{share.ID})
+	weight := byteToScalar(1)
+	denominator := byteToScalar(1)
+	i := byteToScalar(share.ID)
 	for _, signer := range signers {
 		if signer.ID != share.ID {
-			j, _ := edwards25519.NewScalar().SetCanonicalBytes([]byte{signer.ID})
+			j := byteToScalar(signer.ID)
 			weight.Multiply(weight, j)
 			denominator.Multiply(denominator, edwards25519.NewScalar().Subtract(j, i))
 		}
