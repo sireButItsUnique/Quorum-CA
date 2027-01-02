@@ -15,7 +15,7 @@ Verifies a partial signature for FROST signing
     while signers is the list of all signers and their public nonces
   - returns: true if valid, false if invalid
 */
-func VerifyPartialSig(partialSig *FROSTPartialSig, Yi *edwards25519.Point, nonceD *edwards25519.Point, nonceE *edwards25519.Point, prefix []byte, c *edwards25519.Scalar) bool {
+func VerifyPartialSig(partialSig *FROSTPartialSig, Yi *edwards25519.Point, nonceD *edwards25519.Point, nonceE *edwards25519.Point, signers []FROSTComitment, prefix []byte, c *edwards25519.Scalar) bool {
 
 	/* get expected: zG */
 	expected := edwards25519.NewIdentityPoint().ScalarBaseMult(&partialSig.z)
@@ -29,7 +29,19 @@ func VerifyPartialSig(partialSig *FROSTPartialSig, Yi *edwards25519.Point, nonce
 	calculated.Add(calculated, edwards25519.NewIdentityPoint().ScalarMult(pi, nonceE))
 
 	// c(weight)Y
-	cWeight := edwards25519.NewScalar().Multiply(c, &partialSig.Weight)
+	weight := byteToScalar(1)
+	denominator := byteToScalar(1)
+	i := byteToScalar(partialSig.SignerID)
+	for _, signer := range signers {
+		if signer.ID != partialSig.SignerID {
+			j := byteToScalar(signer.ID)
+			weight.Multiply(weight, j)
+			denominator.Multiply(denominator, edwards25519.NewScalar().Subtract(j, i))
+		}
+	}
+	denominator.Invert(denominator)
+	weight.Multiply(weight, denominator)
+	cWeight := edwards25519.NewScalar().Multiply(c, weight)
 
 	calculated.Add(calculated, edwards25519.NewIdentityPoint().ScalarMult(cWeight, Yi))
 	return expected.Equal(calculated) == 1
@@ -99,7 +111,7 @@ func MockSign(privateKey ed.Ed25519PrivateKey, msg []byte) ed.Ed25519Signature {
 	R := noncePoint(p, signers)
 	c := challenge(R, &Y, msg)
 	for i := 0; i < 3; i++ {
-		if !VerifyPartialSig(&partialSignatures[i], publicShares[i], &publicnonceDs[i], &publicnonceEs[i], p, c) {
+		if !VerifyPartialSig(&partialSignatures[i], publicShares[i], &publicnonceDs[i], &publicnonceEs[i], signers, p, c) {
 			return nil
 		}
 	}

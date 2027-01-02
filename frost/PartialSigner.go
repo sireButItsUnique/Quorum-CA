@@ -25,7 +25,7 @@ func GenNonce(share FROSTShare) (edwards25519.Scalar, edwards25519.Point) {
 	rand.Read(nonceBuf[:])
 	nonce.Write(nonceBuf[:])
 
-	nonce.Write(share.val.Bytes())
+	nonce.Write(share.s.Bytes())
 
 	// Prepare final forms
 	nonceScalar, _ := edwards25519.NewScalar().SetUniformBytes(nonce.Sum(nil))
@@ -61,7 +61,7 @@ func PartialSign(share *FROSTShare, Y *ed.Ed25519PublicKey, msg []byte, nonceD *
 	R := noncePoint(p, signers)
 	c := challenge(R, Y, msg)
 	cWeightSi := edwards25519.NewScalar().Multiply(c, weight)
-	cWeightSi.Multiply(cWeightSi, &share.val)
+	cWeightSi.Multiply(cWeightSi, &share.s)
 
 	// Calculate z = d + pi*e + c(weight)si
 	z := edwards25519.NewScalar().MultiplyAdd(pi, nonceE, nonceD)
@@ -70,7 +70,6 @@ func PartialSign(share *FROSTShare, Y *ed.Ed25519PublicKey, msg []byte, nonceD *
 	sig := FROSTPartialSig{
 		SignerID: share.ID,
 		z:        *z,
-		Weight:   *weight,
 	}
 
 	return sig
